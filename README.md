@@ -6,6 +6,7 @@ My first GitHub repository. 👋
 
 - `index.html` is a small web page that says "Hello Jin Yi".
 - `petty-cash.html` is a petty cash tracker. Staff claims go in, and the page adds up the totals.
+- `pdf-viewer.html` opens PDF files in the browser, on your PC or phone.
 - `README.md` is this note. GitHub shows it on the front page of the repository.
 
 ## Three words to know
@@ -29,3 +30,15 @@ Open `petty-cash.html` in a web browser (on your PC or phone).
 5. Press **Print** to print the month, with lines to sign at the bottom.
 
 The claims are saved in the browser on that device only. Press **Download backup** now and then to keep a copy.
+
+## PDF Viewer
+
+Open `pdf-viewer.html` in a web browser.
+
+1. Press **Open PDF**, or drag a PDF onto the page.
+2. Use **‹ ›** or the arrow keys to move between pages, or type a page number.
+3. Use **− +**, **Fit width** or **Whole page** to change the size. **⟳** turns the pages.
+4. Type in **Find text** and press Enter to jump to each match.
+5. **Download** saves a copy and **Print** prints it.
+
+The PDF stays on your device and is not uploaded. The page needs the internet the first time it opens, to load the free PDF reader (PDF.js).

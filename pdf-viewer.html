@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF Viewer</title>
+  <style>
+    :root {
+      --bg: #f6f3ee;
+      --card: #ffffff;
+      --text: #2b2b2b;
+      --muted: #6b6b6b;
+      --line: #e4dfd6;
+      --accent: #1f6f5c;
+      --accent-text: #ffffff;
+      --warn: #b3261e;
+      --soft: #eef6f3;
+      --stage: #e9e4dc;
+      --hit: rgba(255, 196, 0, 0.45);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1b1b1b;
+        --card: #262626;
+        --text: #ececec;
+        --muted: #a3a3a3;
+        --line: #3a3a3a;
+        --accent: #4fb89c;
+        --accent-text: #0f1f1a;
+        --warn: #ff8a80;
+        --soft: #1f2f2a;
+        --stage: #141414;
+        --hit: rgba(255, 196, 0, 0.5);
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 12px;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+    .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    h1 { font-size: 1.15rem; margin: 0; }
+    .filename {
+      color: var(--muted);
+      font-size: 0.9rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 40ch;
+    }
+    .spacer { flex: 1; }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .bar[hidden] { display: none; }
+    .group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding-right: 8px;
+      margin-right: 2px;
+      border-right: 1px solid var(--line);
+    }
+    .group:last-child { border-right: 0; }
+    button, .btn {
+      font: inherit;
+      font-size: 0.95rem;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: var(--accent-text);
+      cursor: pointer;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    button.ghost { background: transparent; color: var(--accent); }
+    button.icon { padding: 7px 10px; min-width: 36px; }
+    button:disabled { opacity: 0.4; cursor: default; }
+    input[type="number"], input[type="search"] {
+      font: inherit;
+      font-size: 0.95rem;
+      padding: 6px 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    #pageNum { width: 4.2em; text-align: center; }
+    #findBox { width: 12em; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    #zoomLabel { min-width: 3.6em; text-align: center; display: inline-block; }
+
+    main {
+      flex: 1;
+      background: var(--stage);
+      overflow: auto;
+      position: relative;
+    }
+    #drop {
+      max-width: 520px;
+      margin: 48px auto;
+      padding: 40px 24px;
+      text-align: center;
+      background: var(--card);
+      border: 2px dashed var(--line);
+      border-radius: 16px;
+    }
+    #drop.over { border-color: var(--accent); background: var(--soft); }
+    #drop h2 { margin: 0 0 8px; font-size: 1.3rem; }
+    #drop p { margin: 8px 0; color: var(--muted); }
+    #drop .big { font-size: 3rem; margin-bottom: 8px; }
+    #error { color: var(--warn); font-weight: 600; }
+
+    #pages { padding: 16px 8px 40px; }
+    .page {
+      position: relative;
+      margin: 0 auto 16px;
+      background: #fff;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+    }
+    .page canvas { display: block; width: 100%; height: 100%; }
+    .page .num {
+      position: absolute;
+      bottom: -1px;
+      right: 0;
+      transform: translateY(100%);
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding: 1px 4px;
+    }
+
+    /* Text layer, so text can be selected, copied and found */
+    .textLayer {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      line-height: 1;
+      text-align: initial;
+      opacity: 1;
+      forced-color-adjust: none;
+      transform-origin: 0 0;
+      z-index: 2;
+    }
+    .textLayer span, .textLayer br {
+      color: transparent;
+      position: absolute;
+      white-space: pre;
+      cursor: text;
+      transform-origin: 0% 0%;
+    }
+    .textLayer span.hit { background: var(--hit); border-radius: 2px; }
+    .textLayer span.hit.current { background: rgba(255, 120, 0, 0.55); }
+    .textLayer ::selection { background: rgba(0, 100, 255, 0.3); }
+    .textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: -1; cursor: default; user-select: none; }
+
+    @media (max-width: 640px) {
+      .group { border-right: 0; padding-right: 0; }
+      #findBox { width: 9em; }
+      .hide-sm { display: none; }
+    }
+    @media print {
+      header, #drop { display: none !important; }
+      main { overflow: visible; background: none; }
+      .page { box-shadow: none; margin: 0 auto; break-after: page; }
+      .page .num { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top">
+      <h1>📄 PDF Viewer</h1>
+      <span class="filename" id="fileName"></span>
+      <span class="spacer"></span>
+      <label class="btn" for="fileInput">Open PDF</label>
+      <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+    </div>
+
+    <div class="bar" id="bar" hidden>
+      <div class="group">
+        <button class="ghost icon" id="prevBtn" title="Previous page (←)">‹</button>
+        <input type="number" id="pageNum" min="1" value="1" aria-label="Page number">
+        <span class="muted">of <span id="pageCount">0</span></span>
+        <button class="ghost icon" id="nextBtn" title="Next page (→)">›</button>
+      </div>
+      <div class="group">
+        <button class="ghost icon" id="zoomOut" title="Zoom out (−)">−</button>
+        <span class="muted" id="zoomLabel">100%</span>
+        <button class="ghost icon" id="zoomIn" title="Zoom in (+)">+</button>
+        <button class="ghost" id="fitWidth" title="Fit the page width to the screen">Fit width</button>
+        <button class="ghost hide-sm" id="fitPage" title="Show a whole page">Whole page</button>
+        <button class="ghost icon" id="rotateBtn" title="Rotate">⟳</button>
+      </div>
+      <div class="group">
+        <input type="search" id="findBox" placeholder="Find text…" aria-label="Find text">
+        <button class="ghost icon" id="findPrev" title="Previous match">↑</button>
+        <button class="ghost icon" id="findNext" title="Next match">↓</button>
+        <span class="muted" id="findInfo"></span>
+      </div>
+      <div class="group">
+        <button class="ghost" id="downloadBtn">Download</button>
+        <button class="ghost hide-sm" id="printBtn">Print</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="stage">
+    <div id="drop">
+      <div class="big">📄</div>
+      <h2>Open a PDF</h2>
+      <p>Press <b>Open PDF</b>, or drag a PDF file onto this box.</p>
+      <p>The file stays on your device. Nothing is uploaded.</p>
+      <p id="error"></p>
+    </div>
+    <div id="pages"></div>
+  </main>
+
+  <script type="module">
+    const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/";
+    let pdfjsLib;
+
+    const $ = (id) => document.getElementById(id);
+    const stage = $("stage");
+    const pagesEl = $("pages");
+    const drop = $("drop");
+
+    const state = {
+      doc: null,
+      bytes: null,
+      name: "",
+      scale: 1,
+      fit: "width",      // "width", "page" or null (manual zoom)
+      rotation: 0,
+      pages: [],         // { el, base (unscaled viewport), rendered scale, task }
+      current: 1,
+      texts: [],         // cached plain text per page
+      matches: [],       // [{ page, index }]
+      matchAt: -1,
+      query: "",
+    };
+
+    const MIN_ZOOM = 0.25, MAX_ZOOM = 5;
+
+    async function loadLib() {
+      if (pdfjsLib) return pdfjsLib;
+      pdfjsLib = await import(PDFJS + "pdf.min.mjs");
+      pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.mjs";
+      return pdfjsLib;
+    }
+
+    function showError(msg) {
+      $("error").textContent = msg;
+      drop.hidden = false;
+    }
+
+    async function openFile(file) {
+      if (!file) return;
+      if (file.type && file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+        showError("That file is not a PDF.");
+        return;
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await openBytes(bytes, file.name);
+    }
+
+    async function openBytes(bytes, name) {
+      $("error").textContent = "";
+      try {
+        await loadLib();
+      } catch (e) {
+        showError("Could not load the PDF reader. Check that you are connected to the internet, then try again.");
+        return;
+      }
+      if (state.doc) { state.doc.destroy(); }
+      state.bytes = bytes;
+      state.name = name || "document.pdf";
+
+      const task = pdfjsLib.getDocument({ data: bytes.slice() });
+      task.onPassword = (update, reason) => {
+        const again = reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD;
+        const pw = prompt(again ? "Wrong password. Try again:" : "This PDF has a password. Type it here:");
+        if (pw === null) task.destroy(); else update(pw);
+      };
+
+      let doc;
+      try {
+        doc = await task.promise;
+      } catch (e) {
+        if (e && e.name === "PasswordException") showError("The PDF was not opened (no password).");
+        else showError("This PDF could not be opened. It may be damaged.");
+        return;
+      }
+
+      state.doc = doc;
+      state.rotation = 0;
+      state.fit = "width";
+      state.texts = [];
+      state.matches = [];
+      state.matchAt = -1;
+      state.query = "";
+      $("findBox").value = "";
+      $("findInfo").textContent = "";
+
+      document.title = state.name + " – PDF Viewer";
+      $("fileName").textContent = state.name;
+      $("pageCount").textContent = doc.numPages;
+      $("pageNum").max = doc.numPages;
+      drop.hidden = true;
+      $("bar").hidden = false;
+
+      await buildPages();
+      stage.scrollTop = 0;
+      setCurrent(1);
+    }
+
+    async function buildPages() {
+      observer.disconnect();
+      pagesEl.innerHTML = "";
+      state.pages = [];
+      for (let i = 1; i <= state.doc.numPages; i++) {
+        const page = await state.doc.getPage(i);
+        const el = document.createElement("div");
+        el.className = "page";
+        el.dataset.page = i;
+        const num = document.createElement("span");
+        num.className = "num";
+        num.textContent = i;
+        el.appendChild(num);
+        pagesEl.appendChild(el);
+        state.pages.push({ page, el, renderedKey: null, task: null, textLayer: null });
+      }
+      applyScale();
+      state.pages.forEach((p) => observer.observe(p.el));
+    }
+
+    function baseViewport(p) {
+      return p.page.getViewport({ scale: 1, rotation: (p.page.rotate + state.rotation) % 360 });
+    }
+
+    function computeFitScale() {
+      if (!state.pages.length || !state.fit) return state.scale;
+      const vp = baseViewport(state.pages[0]);
+      const availW = stage.clientWidth - 32;
+      const availH = stage.clientHeight - 40;
+      const s = state.fit === "width" ? availW / vp.width : Math.min(availW / vp.width, availH / vp.height);
+      return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s));
+    }
+
+    function applyScale(keepPage) {
+      const anchor = keepPage || state.current;
+      state.scale = computeFitScale();
+      $("zoomLabel").textContent = Math.round(state.scale * 100) + "%";
+      for (const p of state.pages) {
+        const vp = baseViewport(p);
+        p.el.style.width = Math.floor(vp.width * state.scale) + "px";
+        p.el.style.height = Math.floor(vp.height * state.scale) + "px";
+      }
+      // Re-render pages that are on screen; others will render when scrolled to.
+      for (const p of state.pages) {
+        if (p.visible) renderPage(p);
+      }
+      if (state.pages.length) scrollToPage(anchor, true);
+    }
+
+    async function renderPage(p) {
+      const key = state.scale.toFixed(3) + "|" + state.rotation;
+      if (p.renderedKey === key) return;
+      p.renderedKey = key;
+      if (p.task) { try { p.task.cancel(); } catch (e) {} }
+
+      const viewport = p.page.getViewport({ scale: state.scale, rotation: (p.page.rotate + state.rotation) % 360 });
+      const ratio = Math.min(window.devicePixelRatio || 1, 3);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.floor(viewport.width * ratio);
+      canvas.height = Math.floor(viewport.height * ratio);
+      const ctx = canvas.getContext("2d");
+
+      const task = p.page.render({
+        canvasContext: ctx,
+        viewport,
+        transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null,
+      });
+      p.task = task;
+      try {
+        await task.promise;
+      } catch (e) {
+        return; // cancelled because zoom changed again
+      }
+      if (p.renderedKey !== key) return;
+
+      // Swap in the new canvas and text layer.
+      p.el.querySelectorAll("canvas, .textLayer").forEach((n) => n.remove());
+      p.el.prepend(canvas);
+
+      const tl = document.createElement("div");
+      tl.className = "textLayer";
+      p.el.style.setProperty("--scale-factor", viewport.scale);
+      p.el.appendChild(tl);
+      try {
+        const layer = new pdfjsLib.TextLayer({
+          textContentSource: p.page.streamTextContent(),
+          container: tl,
+          viewport,
+        });
+        await layer.render();
+        markHits(p);
+      } catch (e) { /* text is optional */ }
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      for (const en of entries) {
+        const p = state.pages[en.target.dataset.page - 1];
+        if (!p) continue;
+        p.visible = en.isIntersecting;
+        if (en.isIntersecting) renderPage(p);
+      }
+    }, { root: stage, rootMargin: "600px 0px" });
+
+    // Work out which page is mostly on screen.
+    let scrollTimer;
+    stage.addEventListener("scroll", () => {
+      if (!state.pages.length) return;
+      cancelAnimationFrame(scrollTimer);
+      scrollTimer = requestAnimationFrame(() => {
+        const mid = stage.scrollTop + stage.clientHeight / 3;
+        let best = 1;
+        for (const p of state.pages) {
+          if (p.el.offsetTop <= mid) best = +p.el.dataset.page; else break;
+        }
+        setCurrent(best, true);
+      });
+    });
+
+    function setCurrent(n, fromScroll) {
+      state.current = n;
+      if (document.activeElement !== $("pageNum")) $("pageNum").value = n;
+      $("prevBtn").disabled = n <= 1;
+      $("nextBtn").disabled = !state.doc || n >= state.doc.numPages;
+    }
+
+    function scrollToPage(n, instant) {
+      if (!state.doc) return;
+      n = Math.max(1, Math.min(state.doc.numPages, n));
+      const p = state.pages[n - 1];
+      stage.scrollTo({ top: p.el.offsetTop - 12, behavior: instant ? "auto" : "smooth" });
+      setCurrent(n);
+    }
+
+    function zoomTo(s) {
+      const anchor = state.current;
+      state.fit = null;
+      state.scale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, s));
+      applyScale(anchor);
+    }
+
+    // ---------- Find ----------
+    async function pageText(i) {
+      if (state.texts[i] !== undefined) return state.texts[i];
+      const tc = await state.pages[i].page.getTextContent();
+      state.texts[i] = tc.items.map((it) => it.str + (it.hasEOL ? "\n" : "")).join("");
+      return state.texts[i];
+    }
+
+    async function runFind(dir) {
+      const q = $("findBox").value.trim().toLowerCase();
+      if (!state.doc) return;
+      if (!q) {
+        state.query = ""; state.matches = []; state.matchAt = -1;
+        $("findInfo").textContent = "";
+        state.pages.forEach(markHits);
+        return;
+      }
+      if (q !== state.query) {
+        state.query = q;
+        state.matches = [];
+        $("findInfo").textContent = "Searching…";
+        for (let i = 0; i < state.pages.length; i++) {
+          const text = (await pageText(i)).toLowerCase();
+          let at = text.indexOf(q);
+          while (at !== -1) {
+            state.matches.push({ page: i + 1 });
+            at = text.indexOf(q, at + q.length);
+          }
+        }
+        state.matchAt = -1;
+        state.pages.forEach(markHits);
+      }
+      if (!state.matches.length) {
+        $("findInfo").textContent = "Not found";
+        return;
+      }
+      state.matchAt = (state.matchAt + dir + state.matches.length) % state.matches.length;
+      const m = state.matches[state.matchAt];
+      $("findInfo").textContent = (state.matchAt + 1) + " of " + state.matches.length;
+      state.scrollToHit = true;
+      scrollToPage(m.page);
+      state.pages.forEach(markHits);
+    }
+
+    // Highlight the words on screen that contain the search text.
+    function markHits(p) {
+      const spans = p.el.querySelectorAll(".textLayer span");
+      const q = state.query;
+      const pageNo = +p.el.dataset.page;
+      // Which match on this page is the current one?
+      let currentNth = -1;
+      if (state.matchAt >= 0 && state.matches[state.matchAt].page === pageNo) {
+        currentNth = 0;
+        for (let k = state.matchAt - 1; k >= 0 && state.matches[k].page === pageNo; k--) currentNth++;
+      }
+      let nth = 0, currentEl = null;
+      spans.forEach((s) => {
+        const hit = q && s.textContent.toLowerCase().includes(q);
+        s.classList.toggle("hit", !!hit);
+        s.classList.remove("current");
+        if (hit) {
+          if (nth === currentNth) { s.classList.add("current"); currentEl = s; }
+          nth++;
+        }
+      });
+      if (currentEl && state.scrollToHit) {
+        state.scrollToHit = false;
+        const top = p.el.offsetTop + currentEl.offsetTop - stage.clientHeight / 3;
+        stage.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      }
+    }
+
+    // ---------- Wiring ----------
+    $("fileInput").addEventListener("change", (e) => {
+      openFile(e.target.files[0]);
+      e.target.value = "";
+    });
+
+    ["dragenter", "dragover"].forEach((t) =>
+      document.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+    ["dragleave", "drop"].forEach((t) =>
+      document.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+    document.addEventListener("drop", (e) => {
+      const f = e.dataTransfer && e.dataTransfer.files[0];
+      if (f) openFile(f);
+    });
+
+    $("prevBtn").onclick = () => scrollToPage(state.current - 1);
+    $("nextBtn").onclick = () => scrollToPage(state.current + 1);
+    $("pageNum").addEventListener("change", (e) => scrollToPage(parseInt(e.target.value, 10) || 1));
+    $("pageNum").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
+
+    $("zoomIn").onclick = () => zoomTo(state.scale * 1.2);
+    $("zoomOut").onclick = () => zoomTo(state.scale / 1.2);
+    $("fitWidth").onclick = () => { state.fit = "width"; applyScale(); };
+    $("fitPage").onclick = () => { state.fit = "page"; applyScale(); };
+    $("rotateBtn").onclick = () => { state.rotation = (state.rotation + 90) % 360; applyScale(); };
+
+    $("findBox").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); runFind(e.shiftKey ? -1 : 1); }
+    });
+    $("findBox").addEventListener("search", () => { if (!$("findBox").value) runFind(1); });
+    $("findNext").onclick = () => runFind(1);
+    $("findPrev").onclick = () => runFind(-1);
+
+    $("downloadBtn").onclick = () => {
+      if (!state.bytes) return;
+      const url = URL.createObjectURL(new Blob([state.bytes], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = state.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
+    // Print: render every page first, then open the print dialog.
+    $("printBtn").onclick = async () => {
+      if (!state.doc) return;
+      $("printBtn").disabled = true;
+      $("printBtn").textContent = "Preparing…";
+      await Promise.all(state.pages.map((p) => renderPage(p)));
+      $("printBtn").disabled = false;
+      $("printBtn").textContent = "Print";
+      window.print();
+    };
+
+    document.addEventListener("keydown", (e) => {
+      if (!state.doc) return;
+      const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault(); $("findBox").focus(); $("findBox").select(); return;
+      }
+      if (typing) return;
+      if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); scrollToPage(state.current + 1); }
+      else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); scrollToPage(state.current - 1); }
+      else if (e.key === "+" || e.key === "=") zoomTo(state.scale * 1.2);
+      else if (e.key === "-") zoomTo(state.scale / 1.2);
+      else if (e.key === "Home") scrollToPage(1);
+      else if (e.key === "End") scrollToPage(state.doc.numPages);
+    });
+
+    // Ctrl + mouse wheel / trackpad pinch zooms the PDF, not the page.
+    stage.addEventListener("wheel", (e) => {
+      if (!state.doc || !e.ctrlKey) return;
+      e.preventDefault();
+      zoomTo(state.scale * (e.deltaY < 0 ? 1.1 : 1 / 1.1));
+    }, { passive: false });
+
+    let resizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { if (state.fit && state.doc) applyScale(); }, 150);
+    });
+
+    // Start loading the reader in the background so opening feels quick.
+    loadLib().catch(() => {});
+  </script>
+</body>
+</html>
