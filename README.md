@@ -6,6 +6,7 @@ My first GitHub repository. 👋
 
 - `index.html` is a small web page that says "Hello Jin Yi".
 - `petty-cash.html` is a petty cash tracker. Staff claims go in, and the page adds up the totals.
+- `attendance.html` is a staff attendance page. Mark who came to work each day, and it counts the month for you.
 - `README.md` is this note. GitHub shows it on the front page of the repository.
 
 ## Three words to know
@@ -29,3 +30,16 @@ Open `petty-cash.html` in a web browser (on your PC or phone).
 5. Press **Print** to print the month, with lines to sign at the bottom.
 
 The claims are saved in the browser on that device only. Press **Download backup** now and then to keep a copy.
+
+## Staff Attendance
+
+Open `attendance.html` in a web browser (on your PC or phone).
+
+1. **Staff list**: type each staff name once. Set the time work starts (for example 9:00) and the working days.
+2. **Each morning**: press **Mark everyone not yet marked as Present**, then change anyone who is Late, on Annual leave, on MC or Absent.
+   Or let staff press **Now** next to their name when they arrive. If it is after the start time, the page marks them Late.
+3. **Monthly attendance** shows the whole month as a grid, with totals and an attendance % for each staff. A dot (·) is a working day nobody marked yet.
+4. Press **Download for Excel** at month end (handy for payroll), or **Print** to sign it.
+
+When a staff member leaves, press **Mark as left** instead of Delete, so their old records stay.
+Like the petty cash page, the records live in that browser only, so press **Download backup** now and then.

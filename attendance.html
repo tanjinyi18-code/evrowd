@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staff Attendance</title>
+  <style>
+    :root {
+      --bg: #f6f3ee;
+      --card: #ffffff;
+      --text: #2b2b2b;
+      --muted: #6b6b6b;
+      --line: #e4dfd6;
+      --accent: #1f6f5c;
+      --accent-text: #ffffff;
+      --warn: #b3261e;
+      --soft: #eef6f3;
+      /* status colours */
+      --c-P: #d8efe6;  --t-P: #145343;
+      --c-LT: #fbe8c8; --t-LT: #7a4a00;
+      --c-HD: #e3e9f7; --t-HD: #2b4580;
+      --c-AL: #e6e0f5; --t-AL: #4a3585;
+      --c-MC: #dcecf7; --t-MC: #1d5579;
+      --c-A: #f8d9d6;  --t-A: #8c1d16;
+      --c-OFF: #ecebe8; --t-OFF: #6b6b6b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1b1b1b;
+        --card: #262626;
+        --text: #ececec;
+        --muted: #a3a3a3;
+        --line: #3a3a3a;
+        --accent: #4fb89c;
+        --accent-text: #0f1f1a;
+        --warn: #ff8a80;
+        --soft: #1f2f2a;
+        --c-P: #1f3d33;  --t-P: #8fe0c4;
+        --c-LT: #3f3218; --t-LT: #f5c878;
+        --c-HD: #24304a; --t-HD: #a9bdf0;
+        --c-AL: #322a48; --t-AL: #c6b6f2;
+        --c-MC: #1e3444; --t-MC: #9ccdef;
+        --c-A: #47231f;  --t-A: #ff9d94;
+        --c-OFF: #2f2f2f; --t-OFF: #a3a3a3;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.45;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; }
+    h1 { font-size: 1.6rem; margin: 4px 0 4px; }
+    h2 { font-size: 1.1rem; margin: 0 0 12px; }
+    .sub { color: var(--muted); margin: 0 0 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%;
+      padding: 10px;
+      font-size: 1rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    button {
+      font-size: 1rem;
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: var(--accent-text);
+      cursor: pointer;
+    }
+    button.ghost { background: transparent; color: var(--accent); }
+    button.small { padding: 4px 10px; font-size: 0.85rem; }
+    button.danger { border-color: var(--warn); color: var(--warn); background: transparent; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .space { justify-content: space-between; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+    }
+    .stat { border-radius: 10px; padding: 10px 12px; background: var(--soft); }
+    .stat .k { font-size: 0.8rem; color: var(--muted); }
+    .stat .v { font-size: 1.35rem; font-weight: 600; }
+    .tablebox { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { font-size: 0.8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    .empty { color: var(--muted); text-align: center; padding: 20px; }
+    .msg { color: var(--accent); font-size: 0.9rem; min-height: 1.2em; }
+    .print-only { display: none; }
+
+    /* roll call */
+    #roll td { padding: 6px 4px; }
+    #roll select, #roll input { padding: 7px; font-size: 0.95rem; }
+    #roll input[type=time] { min-width: 100px; }
+    .timecell { display: flex; gap: 4px; align-items: center; }
+    .name { font-weight: 600; white-space: nowrap; }
+
+    /* status colours */
+    .s-P   { background: var(--c-P)  !important; color: var(--t-P)  !important; }
+    .s-LT  { background: var(--c-LT) !important; color: var(--t-LT) !important; }
+    .s-HD  { background: var(--c-HD) !important; color: var(--t-HD) !important; }
+    .s-AL  { background: var(--c-AL) !important; color: var(--t-AL) !important; }
+    .s-MC  { background: var(--c-MC) !important; color: var(--t-MC) !important; }
+    .s-A   { background: var(--c-A)  !important; color: var(--t-A)  !important; }
+    .s-OFF { background: var(--c-OFF)!important; color: var(--t-OFF)!important; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.85rem; margin-top: 10px; }
+    .chip { padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+
+    /* month sheet */
+    #sheet { font-size: 0.8rem; }
+    #sheet th, #sheet td { padding: 4px 3px; text-align: center; border: 1px solid var(--line); }
+    #sheet th.left, #sheet td.left { text-align: left; white-space: nowrap; position: sticky; left: 0; background: var(--card); z-index: 1; }
+    #sheet td.cell { min-width: 28px; cursor: pointer; font-weight: 600; }
+    #sheet td.cell:hover { outline: 2px solid var(--accent); }
+    #sheet th.we { color: var(--warn); }
+    #sheet td.today, #sheet th.today { box-shadow: inset 0 0 0 2px var(--accent); }
+    #sheet td.miss { color: var(--muted); }
+
+    #staffTable td { padding: 6px; }
+
+    @media print {
+      @page { size: landscape; margin: 10mm; }
+      body { background: #fff; color: #000; padding: 0; }
+      .no-print { display: none !important; }
+      .print-only { display: block; }
+      .card { border: none; padding: 0; margin-bottom: 14px; }
+      .stat { background: none; border: 1px solid #999; }
+      #sheet th, #sheet td { border: 1px solid #999; }
+      #sheet th.left, #sheet td.left { position: static; }
+      .sign { display: flex; gap: 40px; margin-top: 40px; }
+      .sign div { flex: 1; border-top: 1px solid #000; padding-top: 4px; font-size: 0.9rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Staff Attendance</h1>
+  <p class="sub no-print">Mark who came to work each day. The page counts days present, late, on leave and absent for you. Everything is saved on this device only.</p>
+  <p class="print-only" id="printHeading"></p>
+
+  <!-- 1. Staff -->
+  <div class="card no-print">
+    <div class="row space" style="margin-bottom:8px">
+      <h2 style="margin:0">1. Staff list</h2>
+      <button type="button" class="ghost small" id="toggleStaff">Show / hide</button>
+    </div>
+    <div id="staffBox">
+      <form id="staffForm" class="row" autocomplete="off" style="margin-bottom:10px">
+        <input id="staffName" placeholder="Staff name, e.g. Ali" required style="flex:1;min-width:180px">
+        <button type="submit">Add staff</button>
+      </form>
+      <div class="tablebox"><table id="staffTable"></table></div>
+      <div class="grid" style="margin-top:14px">
+        <div>
+          <label for="startTime">Work starts at (late after this)</label>
+          <input id="startTime" type="time">
+        </div>
+        <div>
+          <label for="workdays">Working days</label>
+          <select id="workdays">
+            <option value="1,2,3,4,5">Monday to Friday</option>
+            <option value="1,2,3,4,5,6">Monday to Saturday</option>
+            <option value="0,1,2,3,4,5,6">Every day</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Daily roll call -->
+  <div class="card no-print">
+    <h2>2. Mark attendance for a day</h2>
+    <div class="row" style="margin-bottom:12px">
+      <button type="button" class="ghost small" id="prevDay" aria-label="Previous day">◀</button>
+      <input id="day" type="date" style="width:auto">
+      <button type="button" class="ghost small" id="nextDay" aria-label="Next day">▶</button>
+      <button type="button" class="ghost small" id="todayBtn">Today</button>
+      <span id="dayName" style="color:var(--muted)"></span>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <button type="button" class="small" id="allPresent">Mark everyone not yet marked as Present</button>
+      <button type="button" class="ghost small" id="allOff">Whole day off / public holiday</button>
+      <span class="msg" id="msg"></span>
+    </div>
+    <div class="stats" id="dayStats" style="margin-bottom:12px"></div>
+    <div class="tablebox"><table id="roll"></table></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <!-- 3. Month sheet -->
+  <div class="card">
+    <div class="row space" style="margin-bottom:12px">
+      <h2 style="margin:0">Monthly attendance <span id="monthLabel"></span></h2>
+      <div class="row no-print">
+        <select id="month" style="width:auto"></select>
+        <button type="button" class="ghost" id="exportBtn">Download for Excel</button>
+        <button type="button" class="ghost" id="printBtn">Print</button>
+      </div>
+    </div>
+    <p class="sub no-print" style="margin-top:-4px">Tap any box to open that day above. A dot (·) means a working day that has not been marked yet.</p>
+    <div class="tablebox"><table id="sheet"></table></div>
+    <div class="legend" id="legend2"></div>
+    <div class="sign print-only">
+      <div>Prepared by</div><div>Checked by</div><div>Approved by</div>
+    </div>
+  </div>
+
+  <!-- 4. Backup -->
+  <div class="card no-print">
+    <h2>Backup</h2>
+    <p class="sub" style="margin-bottom:12px">Attendance is kept in this browser only. Download a backup now and then, so you don't lose it if the browser is cleared or you change phone.</p>
+    <div class="row">
+      <button type="button" class="ghost" id="backupBtn">Download backup</button>
+      <button type="button" class="ghost" id="restoreBtn">Restore from backup</button>
+      <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var KEY = "attendance.v1";
+  var STATUSES = [
+    { code: "P",   label: "Present" },
+    { code: "LT",  label: "Late" },
+    { code: "HD",  label: "Half day" },
+    { code: "AL",  label: "Annual leave" },
+    { code: "MC",  label: "Medical leave (MC)" },
+    { code: "A",   label: "Absent" },
+    { code: "OFF", label: "Off / Public holiday" }
+  ];
+  var LABEL = {};
+  STATUSES.forEach(function (s) { LABEL[s.code] = s.label; });
+
+  // ---------- storage ----------
+  function blank() {
+    return { staff: [], records: {}, settings: { start: "09:00", workdays: [1, 2, 3, 4, 5] } };
+  }
+  function load() {
+    try {
+      var d = JSON.parse(localStorage.getItem(KEY));
+      if (d && Array.isArray(d.staff)) return normalise(d);
+    } catch (e) {}
+    return blank();
+  }
+  function normalise(d) {
+    var b = blank();
+    return {
+      staff: d.staff || [],
+      records: d.records || {},
+      settings: Object.assign(b.settings, d.settings || {})
+    };
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); }
+    catch (e) { flash("Could not save on this device. Please download a backup."); }
+  }
+  var data = load();
+
+  // ---------- helpers ----------
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function ymd(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function today() { return ymd(new Date()); }
+  function parse(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function addDays(s, n) { var d = parse(s); d.setDate(d.getDate() + n); return ymd(d); }
+  function monthOf(s) { return (s || "").slice(0, 7); }
+  function monthName(ym) {
+    var p = ym.split("-");
+    return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString("en-MY", { month: "long", year: "numeric" });
+  }
+  function showDate(s) { var p = s.split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
+  function nowTime() { var d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+  function isWorkday(s) { return data.settings.workdays.indexOf(parse(s).getDay()) !== -1; }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function flash(t) {
+    $("msg").textContent = t;
+    clearTimeout(flash.t);
+    flash.t = setTimeout(function () { $("msg").textContent = ""; }, 3000);
+  }
+  function hours(a, b) {
+    if (!a || !b) return "";
+    var x = a.split(":"), y = b.split(":");
+    var m = (+y[0] * 60 + +y[1]) - (+x[0] * 60 + +x[1]);
+    if (m <= 0) return "";
+    return (Math.floor(m / 60)) + "h " + String(m % 60).padStart(2, "0") + "m";
+  }
+  function rec(day, id) { return (data.records[day] || {})[id]; }
+  function setRec(day, id, r) {
+    if (!data.records[day]) data.records[day] = {};
+    if (r) data.records[day][id] = r; else delete data.records[day][id];
+    if (!Object.keys(data.records[day]).length) delete data.records[day];
+  }
+  // staff shown on a given day: active staff, plus anyone who already has a record that day
+  function staffFor(day) {
+    return data.staff.filter(function (s) { return s.active || rec(day, s.id); })
+      .sort(function (a, b) { return a.name.localeCompare(b.name); });
+  }
+
+  var currentDay = today();
+  var currentMonth = monthOf(currentDay);
+
+  // ---------- legend ----------
+  var legendHtml = STATUSES.map(function (s) {
+    return '<span class="chip s-' + s.code + '">' + s.code + "</span> " + esc(s.label);
+  }).join(" &nbsp; ");
+  $("legend").innerHTML = legendHtml;
+  $("legend2").innerHTML = legendHtml;
+
+  // ---------- staff list ----------
+  function renderStaff() {
+    var t = $("staffTable");
+    if (!data.staff.length) {
+      t.innerHTML = '<tr><td class="empty">No staff yet. Add your first staff name above.</td></tr>';
+      return;
+    }
+    var list = data.staff.slice().sort(function (a, b) {
+      return (b.active - a.active) || a.name.localeCompare(b.name);
+    });
+    t.innerHTML = "<tbody>" + list.map(function (s) {
+      return "<tr><td" + (s.active ? "" : ' style="color:var(--muted)"') + ">" + esc(s.name) +
+        (s.active ? "" : " <small>(left)</small>") + '</td><td class="num" style="white-space:nowrap">' +
+        '<button class="ghost small" data-rename="' + s.id + '">Rename</button> ' +
+        '<button class="ghost small" data-active="' + s.id + '">' + (s.active ? "Mark as left" : "Bring back") + "</button> " +
+        '<button class="danger small" data-delstaff="' + s.id + '">Delete</button></td></tr>';
+    }).join("") + "</tbody>";
+  }
+
+  $("staffForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("staffName").value.trim();
+    if (!name) return;
+    if (data.staff.some(function (s) { return s.name.toLowerCase() === name.toLowerCase(); })) {
+      alert(name + " is already on the list.");
+      return;
+    }
+    data.staff.push({ id: uid(), name: name, active: true });
+    $("staffName").value = "";
+    save();
+    render();
+    $("staffName").focus();
+  });
+
+  $("staffTable").addEventListener("click", function (e) {
+    var id;
+    if ((id = e.target.getAttribute("data-rename"))) {
+      var s = data.staff.find(function (x) { return x.id === id; });
+      var n = prompt("New name for " + s.name, s.name);
+      if (n && n.trim()) { s.name = n.trim(); save(); render(); }
+    } else if ((id = e.target.getAttribute("data-active"))) {
+      var s2 = data.staff.find(function (x) { return x.id === id; });
+      s2.active = !s2.active;
+      save(); render();
+    } else if ((id = e.target.getAttribute("data-delstaff"))) {
+      var s3 = data.staff.find(function (x) { return x.id === id; });
+      if (!confirm("Delete " + s3.name + " and ALL their attendance records?\n\nIf they just left the company, press Cancel and use \"Mark as left\" instead, so their old records are kept.")) return;
+      data.staff = data.staff.filter(function (x) { return x.id !== id; });
+      Object.keys(data.records).forEach(function (d) { setRec(d, id, null); });
+      save(); render();
+    }
+  });
+
+  $("toggleStaff").addEventListener("click", function () { $("staffBox").hidden = !$("staffBox").hidden; });
+
+  $("startTime").addEventListener("change", function () {
+    data.settings.start = this.value || "09:00";
+    save(); render();
+  });
+  $("workdays").addEventListener("change", function () {
+    data.settings.workdays = this.value.split(",").map(Number);
+    save(); render();
+  });
+
+  // ---------- roll call ----------
+  function statusSelect(id, code) {
+    return '<select data-status="' + id + '" class="' + (code ? "s-" + code : "") + '">' +
+      '<option value="">— not marked —</option>' +
+      STATUSES.map(function (s) {
+        return '<option value="' + s.code + '"' + (s.code === code ? " selected" : "") + ">" + esc(s.label) + "</option>";
+      }).join("") + "</select>";
+  }
+
+  function renderRoll() {
+    var d = currentDay;
+    $("day").value = d;
+    var dn = parse(d).toLocaleDateString("en-MY", { weekday: "long" });
+    $("dayName").textContent = dn + (isWorkday(d) ? "" : " · not a working day");
+
+    var people = staffFor(d);
+    var counts = { none: 0 };
+    STATUSES.forEach(function (s) { counts[s.code] = 0; });
+    people.forEach(function (s) { var r = rec(d, s.id); if (r) counts[r.s]++; else counts.none++; });
+    var inToday = counts.P + counts.LT + counts.HD;
+    $("dayStats").innerHTML =
+      '<div class="stat"><div class="k">At work</div><div class="v">' + inToday + " / " + people.length + "</div></div>" +
+      '<div class="stat s-LT"><div class="k">Late</div><div class="v">' + counts.LT + "</div></div>" +
+      '<div class="stat s-AL"><div class="k">On leave (AL / MC)</div><div class="v">' + (counts.AL + counts.MC) + "</div></div>" +
+      '<div class="stat s-A"><div class="k">Absent</div><div class="v">' + counts.A + "</div></div>" +
+      '<div class="stat"><div class="k">Not marked yet</div><div class="v">' + counts.none + "</div></div>";
+
+    var t = $("roll");
+    if (!people.length) {
+      t.innerHTML = '<tr><td class="empty">Add your staff in step 1 first.</td></tr>';
+      return;
+    }
+    t.innerHTML = "<thead><tr><th>Staff</th><th>Status</th><th>Time in</th><th>Time out</th><th>Hours</th><th>Note</th></tr></thead><tbody>" +
+      people.map(function (s) {
+        var r = rec(d, s.id) || {};
+        return "<tr>" +
+          '<td class="name">' + esc(s.name) + "</td>" +
+          "<td>" + statusSelect(s.id, r.s) + "</td>" +
+          '<td><div class="timecell"><input type="time" data-in="' + s.id + '" value="' + esc(r.in || "") + '">' +
+            '<button class="ghost small" data-nowin="' + s.id + '" title="Clock in now">Now</button></div></td>' +
+          '<td><div class="timecell"><input type="time" data-out="' + s.id + '" value="' + esc(r.out || "") + '">' +
+            '<button class="ghost small" data-nowout="' + s.id + '" title="Clock out now">Now</button></div></td>' +
+          '<td style="white-space:nowrap;color:var(--muted)">' + hours(r.in, r.out) + "</td>" +
+          '<td><input data-note="' + s.id + '" value="' + esc(r.note || "") + '" placeholder="e.g. MC from clinic, traffic jam"></td>' +
+          "</tr>";
+      }).join("") + "</tbody>";
+  }
+
+  // Update one field of a staff member's record for the current day.
+  function update(id, field, value) {
+    var r = Object.assign({}, rec(currentDay, id) || {});
+    if (value) r[field] = value; else delete r[field];
+
+    if (field === "in" && value) {
+      // clocking in means they came; decide Present or Late from the start time
+      if (!r.s || r.s === "P" || r.s === "LT" || r.s === "A") {
+        r.s = value > data.settings.start ? "LT" : "P";
+      }
+    }
+    if (field === "out" && value && !r.s) r.s = "P";
+
+    if (field === "s" && !value) {
+      setRec(currentDay, id, null);           // "not marked" clears the day for that person
+    } else if (!r.s) {
+      if (value) flash("Choose a status for " + nameOf(id) + " first.");
+      return;
+    } else {
+      setRec(currentDay, id, r);
+    }
+    save();
+  }
+
+  var roll = $("roll");
+  roll.addEventListener("change", function (e) {
+    var el = e.target, id;
+    if ((id = el.getAttribute("data-status")) !== null) update(id, "s", el.value);
+    else if ((id = el.getAttribute("data-in")) !== null) update(id, "in", el.value);
+    else if ((id = el.getAttribute("data-out")) !== null) update(id, "out", el.value);
+    else if ((id = el.getAttribute("data-note")) !== null) { update(id, "note", el.value.trim()); renderSheet(); return; }
+    else return;
+    render();
+  });
+  roll.addEventListener("click", function (e) {
+    var id, el = e.target;
+    if ((id = el.getAttribute("data-nowin"))) {
+      if (currentDay !== today() && !confirm("This is not today's date. Use the time now anyway?")) return;
+      update(id, "in", nowTime());
+      var r = rec(currentDay, id);
+      flash(nameOf(id) + " clocked in at " + r.in + (r.s === "LT" ? " (late)" : ""));
+      render();
+    } else if ((id = el.getAttribute("data-nowout"))) {
+      if (currentDay !== today() && !confirm("This is not today's date. Use the time now anyway?")) return;
+      update(id, "out", nowTime());
+      flash(nameOf(id) + " clocked out at " + rec(currentDay, id).out);
+      render();
+    }
+  });
+  function nameOf(id) { var s = data.staff.find(function (x) { return x.id === id; }); return s ? s.name : ""; }
+
+  $("allPresent").addEventListener("click", function () {
+    var n = 0;
+    staffFor(currentDay).forEach(function (s) {
+      if (!rec(currentDay, s.id) && s.active) { setRec(currentDay, s.id, { s: "P" }); n++; }
+    });
+    save(); render();
+    flash(n ? n + " staff marked Present. Change anyone who is late, on leave or absent." : "Everyone is already marked.");
+  });
+  $("allOff").addEventListener("click", function () {
+    var people = staffFor(currentDay);
+    if (!people.length) return;
+    var marked = people.filter(function (s) { var r = rec(currentDay, s.id); return r && r.s !== "OFF"; }).length;
+    if (marked && !confirm("Change everyone on " + showDate(currentDay) + " to Off / Public holiday?\n" + marked + " staff already have another status that day.")) return;
+    people.forEach(function (s) { setRec(currentDay, s.id, { s: "OFF" }); });
+    save(); render();
+    flash("Whole day marked as off.");
+  });
+
+  function goDay(d) { if (d) { currentDay = d; currentMonth = monthOf(d); render(); } }
+  $("day").addEventListener("change", function () { goDay(this.value); });
+  $("prevDay").addEventListener("click", function () { goDay(addDays(currentDay, -1)); });
+  $("nextDay").addEventListener("click", function () { goDay(addDays(currentDay, 1)); });
+  $("todayBtn").addEventListener("click", function () { goDay(today()); });
+
+  // ---------- month sheet ----------
+  function daysIn(ym) {
+    var p = ym.split("-"), n = new Date(+p[0], +p[1], 0).getDate(), out = [];
+    for (var i = 1; i <= n; i++) out.push(ym + "-" + String(i).padStart(2, "0"));
+    return out;
+  }
+
+  function summary(ym, s) {
+    var t = { P: 0, LT: 0, HD: 0, AL: 0, MC: 0, A: 0, OFF: 0, miss: 0 };
+    var limit = today();
+    daysIn(ym).forEach(function (d) {
+      var r = rec(d, s.id);
+      if (r) t[r.s]++;
+      else if (isWorkday(d) && d <= limit && s.active) t.miss++;
+    });
+    var counted = t.P + t.LT + t.HD + t.AL + t.MC + t.A;   // days that should have been worked or covered by leave
+    var worked = t.P + t.LT + t.HD * 0.5;
+    var unpaid = t.A + t.HD * 0.5;
+    var due = counted - t.AL - t.MC;                        // days they were expected at work
+    t.rate = due > 0 ? Math.round(worked / due * 100) : null;
+    t.worked = worked;
+    t.unpaid = unpaid;
+    return t;
+  }
+
+  function fillMonths() {
+    var set = {};
+    set[monthOf(today())] = 1;
+    set[currentMonth] = 1;
+    Object.keys(data.records).forEach(function (d) { set[monthOf(d)] = 1; });
+    var months = Object.keys(set).sort().reverse();
+    $("month").innerHTML = months.map(function (m) {
+      return '<option value="' + m + '">' + monthName(m) + "</option>";
+    }).join("");
+    $("month").value = currentMonth;
+  }
+
+  function sheetStaff(ym) {
+    var days = daysIn(ym);
+    return data.staff.filter(function (s) {
+      return s.active || days.some(function (d) { return rec(d, s.id); });
+    }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  }
+
+  function renderSheet() {
+    fillMonths();
+    var ym = currentMonth, days = daysIn(ym), t = $("sheet"), now = today();
+    $("monthLabel").textContent = "· " + monthName(ym);
+    $("printHeading").textContent = "Attendance for " + monthName(ym) + "   ·   Printed " + showDate(now);
+    var people = sheetStaff(ym);
+    if (!people.length) { t.innerHTML = '<tr><td class="empty">No staff yet.</td></tr>'; return; }
+
+    var head = '<thead><tr><th class="left">Staff</th>' + days.map(function (d) {
+      var wd = parse(d).getDay();
+      return '<th class="' + (isWorkday(d) ? "" : "we") + (d === now ? " today" : "") + '">' +
+        +d.slice(8) + "<br><small>" + "SMTWTFS"[wd] + "</small></th>";
+    }).join("") +
+      '<th title="Present">P</th><th title="Late">Late</th><th title="Half day">HD</th><th title="Annual leave">AL</th>' +
+      '<th title="Medical leave">MC</th><th title="Absent">Abs</th><th title="Working days not marked">Not marked</th>' +
+      '<th title="Days at work out of days expected (leave not counted against them)">Attend. %</th></tr></thead>';
+
+    var body = people.map(function (s) {
+      var cells = days.map(function (d) {
+        var r = rec(d, s.id);
+        var cls = "cell" + (d === now ? " today" : "");
+        var title = s.name + " · " + showDate(d);
+        if (r) {
+          title += " · " + LABEL[r.s] + (r.in ? " · in " + r.in : "") + (r.out ? " · out " + r.out : "") + (r.note ? " · " + r.note : "");
+          return '<td class="' + cls + " s-" + r.s + '" data-day="' + d + '" title="' + esc(title) + '">' + r.s + "</td>";
+        }
+        var miss = isWorkday(d) && d <= now && s.active;
+        return '<td class="' + cls + (miss ? " miss" : "") + '" data-day="' + d + '" title="' + esc(title) + '">' + (miss ? "·" : "") + "</td>";
+      }).join("");
+      var m = summary(ym, s);
+      return '<tr><td class="left">' + esc(s.name) + "</td>" + cells +
+        "<td>" + m.P + "</td><td>" + m.LT + "</td><td>" + m.HD + "</td><td>" + m.AL + "</td><td>" + m.MC + "</td><td>" + m.A + "</td>" +
+        "<td>" + (m.miss || "") + "</td><td><b>" + (m.rate == null ? "—" : m.rate + "%") + "</b></td></tr>";
+    }).join("");
+    t.innerHTML = head + "<tbody>" + body + "</tbody>";
+  }
+
+  $("sheet").addEventListener("click", function (e) {
+    var td = e.target.closest("td[data-day]");
+    if (!td) return;
+    goDay(td.getAttribute("data-day"));
+    $("roll").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+  $("month").addEventListener("change", function () {
+    currentMonth = this.value;
+    renderSheet();
+  });
+
+  // ---------- export / print ----------
+  function download(name, text, type) {
+    var blob = new Blob([text], { type: type });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  $("exportBtn").addEventListener("click", function () {
+    var ym = currentMonth, days = daysIn(ym), people = sheetStaff(ym);
+    if (!people.length) { alert("There is no attendance to download for this month."); return; }
+    var q = function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; };
+    var lines = [];
+    // Sheet 1 style: one row per staff, one column per day, then totals
+    lines.push(q("Attendance for " + monthName(ym)));
+    lines.push(["Staff"].concat(days.map(function (d) { return d.slice(8); }),
+      ["Present", "Late", "Half day", "Annual leave", "MC", "Absent", "Not marked", "Attendance %"]).map(q).join(","));
+    people.forEach(function (s) {
+      var m = summary(ym, s);
+      lines.push([s.name].concat(days.map(function (d) { var r = rec(d, s.id); return r ? r.s : ""; }),
+        [m.P, m.LT, m.HD, m.AL, m.MC, m.A, m.miss, m.rate == null ? "" : m.rate]).map(q).join(","));
+    });
+    lines.push("");
+    lines.push(q("Codes: " + STATUSES.map(function (s) { return s.code + " = " + s.label; }).join("; ")));
+    lines.push("");
+    // Detail list: every record with times and notes
+    lines.push(["Date", "Day", "Staff", "Status", "Time in", "Time out", "Hours", "Note"].map(q).join(","));
+    days.forEach(function (d) {
+      people.forEach(function (s) {
+        var r = rec(d, s.id);
+        if (!r) return;
+        lines.push([showDate(d), parse(d).toLocaleDateString("en-MY", { weekday: "short" }), s.name, LABEL[r.s],
+          r.in || "", r.out || "", hours(r.in, r.out), r.note || ""].map(q).join(","));
+      });
+    });
+    download("attendance-" + ym + ".csv", "﻿" + lines.join("\r\n"), "text/csv;charset=utf-8");
+  });
+  $("printBtn").addEventListener("click", function () { window.print(); });
+
+  // ---------- backup ----------
+  $("backupBtn").addEventListener("click", function () {
+    download("attendance-backup-" + today() + ".json", JSON.stringify(data, null, 2), "application/json");
+  });
+  $("restoreBtn").addEventListener("click", function () { $("restoreFile").click(); });
+  $("restoreFile").addEventListener("change", function () {
+    var f = this.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var d = JSON.parse(r.result);
+        if (!d || !Array.isArray(d.staff) || typeof d.records !== "object") throw new Error();
+        if (!confirm("Replace the attendance on this device with the backup (" + d.staff.length + " staff)?")) return;
+        data = normalise(d);
+        save();
+        render();
+        alert("Backup restored.");
+      } catch (e) {
+        alert("Sorry, that file is not an attendance backup.");
+      }
+    };
+    r.readAsText(f);
+    this.value = "";
+  });
+
+  // ---------- go ----------
+  function render() {
+    $("startTime").value = data.settings.start;
+    $("workdays").value = data.settings.workdays.join(",");
+    renderStaff();
+    renderRoll();
+    renderSheet();
+  }
+  if (data.staff.length) $("staffBox").hidden = true;   // after setup, keep the page short
+  render();
+})();
+</script>
+</body>
+</html>
