@@ -33,13 +33,14 @@ The claims are saved in the browser on that device only. Press **Download backup
 
 ## Staff Attendance
 
-Open `attendance.html` in a web browser (on your PC or phone).
+Open `attendance.html` on your phone. It is made for phones, with 4 tabs at the bottom.
 
-1. **Staff list**: type each staff name once. Set the time work starts (for example 9:00) and the working days.
-2. **Each morning**: press **Mark everyone not yet marked as Present**, then change anyone who is Late, on Annual leave, on MC or Absent.
-   Or let staff press **Now** next to their name when they arrive. If it is after the start time, the page marks them Late.
-3. **Monthly attendance** shows the whole month as a grid, with totals and an attendance % for each staff. A dot (·) is a working day nobody marked yet.
-4. Press **Download for Excel** at month end (handy for payroll), or **Print** to sign it.
+- **👥 Staff** (first time only): paste all your staff names, one per line, and press **Add staff**. Set the time work starts and your working days.
+- **✅ Attendance**: each morning press **Mark other 20 as Present**, then tap the few people who are Late, on MC, on leave or absent.
+  The buttons at the top (Not marked, Late, MC / Leave, Absent) show only those people. Use the search box to find a name fast.
+- **⏰ Clock in**: leave a phone or tablet at the door. Staff tap their own name when they arrive and again when they leave. After the start time, they are marked Late by themselves.
+- **📅 Month**: everyone's attendance % for the month. Tap a name to see their calendar. Press **Excel** for payroll, or **Print** for a full sheet to sign.
 
-When a staff member leaves, press **Mark as left** instead of Delete, so their old records stay.
-Like the petty cash page, the records live in that browser only, so press **Download backup** now and then.
+Tip: in your phone browser, choose **Add to Home Screen**, so it opens like an app.
+When someone leaves the company, use **Mark as left** (not Delete), so their old records stay.
+Records are saved on that phone only, so press **Download backup** every week or so.
