@@ -134,22 +134,6 @@
     .s-OFF { background: var(--c-OFF); color: var(--t-OFF); }
     .s-NONE { background: var(--c-NONE); color: var(--t-NONE); }
 
-    /* clock-in tiles */
-    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-    .tile {
-      display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
-      background: var(--card); color: var(--text); border: 1px solid var(--line);
-      border-radius: 14px; padding: 14px 12px; min-height: 92px; text-align: left;
-    }
-    .tile b { font-size: 1.05rem; }
-    .tile span { font-size: 0.85rem; }
-    .tile.in { border-color: var(--accent); background: var(--soft); }
-    .tile.late { border-color: var(--t-LT); }
-    .tile.done { opacity: 0.6; }
-    .tile.away { opacity: 0.5; }
-    .bigclock { text-align: center; padding: 6px 0 2px; }
-    .bigclock b { font-size: 2rem; letter-spacing: 1px; }
-
     /* stats */
     .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .stat { border-radius: 12px; padding: 10px; background: var(--soft); }
@@ -267,15 +251,31 @@
     <p class="small muted" style="text-align:center;margin-top:10px">Tap a name to change status, time or note.</p>
   </section>
 
-  <!-- ============ CLOCK IN ============ -->
-  <section id="tab-clock" hidden>
-    <header class="top">
-      <h1>Clock in / out</h1>
-      <div class="bigclock"><b id="clockNow">--:--</b><div class="small muted" id="clockDate"></div></div>
-      <input class="search" id="clockSearch" type="search" placeholder="Find your name…" autocomplete="off">
-    </header>
-    <p class="small muted" style="margin:4px 0 10px">Staff tap their own name when they arrive, and again when they go home.</p>
-    <div class="tiles" id="tiles"></div>
+  <!-- ============ IMPORT ============ -->
+  <section id="tab-import" hidden>
+    <header class="top"><h1>Import from machine</h1></header>
+
+    <div class="card stack">
+      <button class="block" id="pickDat" style="min-height:64px;font-size:1.1rem">📥 Choose .dat file</button>
+      <input type="file" id="datFile" accept=".dat,.txt,.csv,text/plain" multiple hidden>
+      <p class="small muted" style="margin:0">You can choose the same file again later. Punches already imported are not counted twice.</p>
+    </div>
+
+    <div class="card">
+      <h2>How to get the file</h2>
+      <ol class="small" style="margin:0;padding-left:20px;line-height:1.7">
+        <li>Plug a USB pen drive into the attendance machine.</li>
+        <li>On the machine: <b>Menu → USB / Pen Drive → Download → Attendance</b>.</li>
+        <li>Copy the file (often called <b>attlog.dat</b> or <b>1_attlog.dat</b>) to this phone or PC.</li>
+        <li>Press <b>Choose .dat file</b> above.</li>
+      </ol>
+      <p class="small muted" style="margin:10px 0 0">The first time, the page will ask which name goes with each number on the machine. After that it remembers.</p>
+    </div>
+
+    <div class="card">
+      <h2>Past imports</h2>
+      <div id="importLog" class="small"></div>
+    </div>
   </section>
 
   <!-- ============ MONTH ============ -->
@@ -301,8 +301,8 @@
 
     <div class="card stack">
       <h2>Add staff</h2>
-      <label for="newStaff">Type one name per line. You can paste your whole list at once.</label>
-      <textarea id="newStaff" placeholder="Ali&#10;Siti&#10;Kumar&#10;Mei Ling"></textarea>
+      <label for="newStaff">One staff per line. Put the number they use on the attendance machine first, then the name. You can paste your whole list at once.</label>
+      <textarea id="newStaff" placeholder="1 Ali&#10;2 Siti&#10;3 Kumar&#10;4 Mei Ling"></textarea>
       <button class="block" id="addStaff">Add staff</button>
     </div>
 
@@ -347,7 +347,7 @@
 <!-- tabs -->
 <nav class="tabs">
   <button data-tab="today" class="on"><span class="ic">✅</span>Attendance</button>
-  <button data-tab="clock"><span class="ic">⏰</span>Clock in</button>
+  <button data-tab="import"><span class="ic">📥</span>Import</button>
   <button data-tab="month"><span class="ic">📅</span>Month</button>
   <button data-tab="staff"><span class="ic">👥</span>Staff</button>
 </nav>
@@ -378,9 +378,9 @@
   STATUSES.forEach(function (s) { META[s.code] = s; });
 
   // ---------- storage ----------
-  function blank() { return { staff: [], records: {}, settings: { start: "09:00", workdays: [1, 2, 3, 4, 5] } }; }
+  function blank() { return { staff: [], records: {}, imports: [], settings: { start: "09:00", workdays: [1, 2, 3, 4, 5] } }; }
   function normalise(d) {
-    return { staff: d.staff || [], records: d.records || {}, settings: Object.assign(blank().settings, d.settings || {}) };
+    return { staff: d.staff || [], records: d.records || {}, imports: d.imports || [], settings: Object.assign(blank().settings, d.settings || {}) };
   }
   function load() {
     try { var d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.staff)) return normalise(d); } catch (e) {}
@@ -472,6 +472,7 @@
   var day = today();
   var month = monthOf(day);
   var filter = "all";
+  var bulkCode = "P";
 
   // ---------- tabs ----------
   document.querySelectorAll("nav.tabs button").forEach(function (b) {
@@ -479,7 +480,7 @@
   });
   function showTab(t) {
     tab = t;
-    ["today", "clock", "month", "staff"].forEach(function (x) { $("tab-" + x).hidden = x !== t; });
+    ["today", "import", "month", "staff"].forEach(function (x) { $("tab-" + x).hidden = x !== t; });
     document.querySelectorAll("nav.tabs button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === t); });
     window.scrollTo(0, 0);
     render();
@@ -536,7 +537,11 @@
 
     var unmarked = people.filter(function (s) { return s.active && !rec(day, s.id); });
     $("actionBar").hidden = !unmarked.length;
-    $("actionBtn").textContent = "✓ Mark other " + unmarked.length + " as Present";
+    var fromMachine = people.some(function (s) { var r = rec(day, s.id); return r && r.m; });
+    bulkCode = fromMachine ? "A" : "P";
+    $("actionBtn").textContent = fromMachine
+      ? "Mark " + unmarked.length + " with no punch as Absent"
+      : "✓ Mark other " + unmarked.length + " as Present";
   }
 
   $("filters").addEventListener("click", function (e) {
@@ -557,9 +562,10 @@
     var ids = staffFor(day).filter(function (s) { return s.active && !rec(day, s.id); }).map(function (s) { return s.id; });
     if (!ids.length) return;
     var undo = snapshot(day, ids);
-    ids.forEach(function (id) { setRec(day, id, { s: "P" }); });
+    if (bulkCode === "A" && !confirm("Mark " + ids.length + " staff with no punch as Absent?\n\nIf someone is on MC or leave, tap their name and change it.")) return;
+    ids.forEach(function (id) { setRec(day, id, { s: bulkCode }); });
     save(); render();
-    toast(ids.length + " marked Present", undo);
+    toast(ids.length + " marked " + META[bulkCode].label, undo);
   });
 
   // ---------- one person, one day ----------
@@ -625,54 +631,167 @@
     });
   }
 
-  // ================= CLOCK TAB =================
-  function tickClock() {
-    $("clockNow").textContent = to12(nowTime()).toUpperCase();
-    $("clockDate").textContent = longDate(today());
-  }
-  setInterval(function () { if (tab === "clock") tickClock(); }, 10000);
+  // ================= IMPORT TAB =================
+  // Machine IDs: "0007" and "7" are the same person.
+  function normId(x) { return String(x == null ? "" : x).trim().replace(/^0+(?=\d)/, ""); }
+  function staffByMid(mid) { return data.staff.find(function (s) { return s.mid && normId(s.mid) === mid; }); }
 
-  function renderClock() {
-    tickClock();
-    var d = today(), q = $("clockSearch").value.trim();
-    var people = data.staff.filter(function (s) { return s.active && matches(s, q); }).sort(byName);
-    if (!data.staff.length) { $("tiles").innerHTML = '<div class="empty">Add staff first, in the Staff tab.</div>'; return; }
-    if (!people.length) { $("tiles").innerHTML = '<div class="empty">No name found.</div>'; return; }
-    $("tiles").innerHTML = people.map(function (s) {
-      var r = rec(d, s.id), cls = "tile", line;
-      if (!r) line = "Tap to clock in";
-      else if (r.s === "MC" || r.s === "AL" || r.s === "A" || r.s === "OFF") { cls += " away"; line = META[r.s].label; }
-      else if (r.out) { cls += " done"; line = "Out " + to12(r.out); }
-      else if (r.in) { cls += " in" + (r.s === "LT" ? " late" : ""); line = "In " + to12(r.in) + (r.s === "LT" ? " · late" : "") + "<br>Tap to clock out"; }
-      else { cls += " in"; line = META[r.s].label + "<br>Tap to clock in"; }
-      return '<button class="' + cls + '" data-tile="' + s.id + '"><b>' + esc(s.name) + "</b><span>" + line + "</span></button>";
-    }).join("");
+  // Read punches out of the machine file. Works with ZKTeco-style attlog.dat
+  // ("   7	2026-12-01 08:51:23	1	0	1	0") and most text/CSV exports.
+  function parsePunches(text) {
+    var out = [], bad = 0;
+    var ymdRe = /^\s*"?([A-Za-z0-9]+)"?(?:[\s,;|]+.*?)??[\s,;|"]+(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})[ T,;|"]+(\d{1,2}):(\d{2})/;
+    var dmyRe = /^\s*"?([A-Za-z0-9]+)"?(?:[\s,;|]+.*?)??[\s,;|"]+(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})[ T,;|"]+(\d{1,2}):(\d{2})/;
+    text.split(/\r?\n/).forEach(function (line) {
+      if (!line.trim()) return;
+      var m = line.match(ymdRe), y, mo, d;
+      if (m) { y = m[2]; mo = m[3]; d = m[4]; }
+      else if ((m = line.match(dmyRe))) { y = m[4]; mo = m[3]; d = m[2]; }   // day/month/year, as used in Malaysia
+      if (!m) { bad++; return; }
+      var date = y + "-" + String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      var time = String(m[5]).padStart(2, "0") + ":" + m[6];
+      if (+mo < 1 || +mo > 12 || +d < 1 || +d > 31 || +m[5] > 23) { bad++; return; }
+      out.push({ mid: normId(m[1]), date: date, time: time });
+    });
+    return { punches: out, bad: bad };
   }
-  $("clockSearch").addEventListener("input", renderClock);
-  $("tiles").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-tile]");
-    if (!b) return;
-    var id = b.getAttribute("data-tile"), s = staffById(id), d = today(), r = rec(d, id), t = nowTime();
-    var undo = snapshot(d, [id]);
-    if (r && (r.s === "MC" || r.s === "AL" || r.s === "A" || r.s === "OFF")) {
-      if (!confirm(s.name + " is marked " + META[r.s].label + " today. Clock in anyway?")) return;
-      r = null;
-    }
-    if (!r || !r.in) {
-      var late = t > data.settings.start;
-      setRec(d, id, Object.assign({}, r || {}, { s: late ? "LT" : (r && r.s === "HD" ? "HD" : "P"), in: t }));
-      toast((late ? "⚠ " : "👋 ") + s.name + " in at " + to12(t) + (late ? " (late)" : ""), undo);
-    } else if (!r.out) {
-      if (!confirm("Clock out " + s.name + " now (" + to12(t) + ")?")) return;
-      setRec(d, id, Object.assign({}, r, { out: t }));
-      toast("👋 " + s.name + " out at " + to12(t), undo);
-    } else {
-      toast(s.name + " already clocked out at " + to12(r.out) + ". A manager can change it in Attendance.");
+
+  $("pickDat").addEventListener("click", function () { $("datFile").click(); });
+  $("datFile").addEventListener("change", function () {
+    var files = Array.prototype.slice.call(this.files);
+    this.value = "";
+    if (!files.length) return;
+    var all = [], bad = 0, names = [], left = files.length;
+    files.forEach(function (f) {
+      var r = new FileReader();
+      r.onload = function () {
+        var res = parsePunches(String(r.result));
+        all = all.concat(res.punches); bad += res.bad; names.push(f.name);
+        if (--left === 0) startImport(all, bad, names.join(", "));
+      };
+      r.readAsText(f);
+    });
+  });
+
+  function startImport(punches, bad, fileName) {
+    if (!punches.length) {
+      alert("Sorry, no punches were found in " + fileName + ".\n\nThis machine may save its file in a different format. Please send the file to whoever set up this page so it can be added.");
       return;
     }
-    $("clockSearch").value = "";
-    save(); render();
-  });
+    var unknown = {};
+    punches.forEach(function (p) { if (!staffByMid(p.mid)) unknown[p.mid] = (unknown[p.mid] || 0) + 1; });
+    var ids = Object.keys(unknown).sort(function (a, b) { return (+a - +b) || a.localeCompare(b); });
+    if (ids.length) askNames(ids, unknown, function () { applyImport(punches, bad, fileName); });
+    else applyImport(punches, bad, fileName);
+  }
+
+  // First time: ask which staff goes with each machine number.
+  function askNames(ids, counts, done) {
+    openSheet(function () {
+      var free = data.staff.filter(function (s) { return s.active && !s.mid; }).sort(byName);
+      $("sheetBody").innerHTML =
+        "<h3>Who is who?</h3>" +
+        '<p class="small muted">The machine only knows numbers. Type the staff name for each number once, and the page will remember. Leave it empty to skip that number.</p>' +
+        '<datalist id="freeNames">' + free.map(function (s) { return '<option value="' + esc(s.name) + '">'; }).join("") + "</datalist>" +
+        '<div class="stack">' + ids.map(function (id) {
+          return '<div><label>Machine no. <b>' + esc(id) + "</b> · " + counts[id] + ' punches</label>' +
+            '<input data-mid="' + esc(id) + '" list="freeNames" placeholder="Staff name" autocomplete="off"></div>';
+        }).join("") + "</div>" +
+        '<div class="row" style="margin-top:14px"><button class="ghost" id="mapCancel">Cancel</button><button class="grow" id="mapSave">Save and import</button></div>';
+      $("mapCancel").onclick = closeSheet;
+      $("mapSave").onclick = function () {
+        $("sheetBody").querySelectorAll("[data-mid]").forEach(function (inp) {
+          var name = inp.value.trim(), mid = inp.getAttribute("data-mid");
+          if (!name) return;
+          var s = data.staff.find(function (x) { return x.name.toLowerCase() === name.toLowerCase(); });
+          if (s) { s.mid = mid; s.active = true; }
+          else data.staff.push({ id: uid(), name: name, active: true, mid: mid });
+        });
+        save();
+        closeSheet();
+        done();
+      };
+    });
+  }
+
+  function applyImport(punches, bad, fileName) {
+    // group punches by staff and day
+    var groups = {}, skipped = {}, dates = {};
+    punches.forEach(function (p) {
+      var s = staffByMid(p.mid);
+      if (!s) { skipped[p.mid] = 1; return; }
+      var k = p.date + "|" + s.id;
+      (groups[k] = groups[k] || []).push(p.time);
+      dates[p.date] = 1;
+    });
+    var keys = Object.keys(groups);
+    // remember what was there before, so the whole import can be undone
+    var before = keys.map(function (k) { var x = k.split("|"), r = rec(x[0], x[1]); return [x[0], x[1], r ? Object.assign({}, r) : null]; });
+    var changed = 0, people = {};
+    keys.forEach(function (k) {
+      var x = k.split("|"), d = x[0], id = x[1], r = Object.assign({}, rec(d, id) || {});
+      var times = groups[k].concat(r.in ? [r.in] : [], r.out ? [r.out] : []);
+      times = times.filter(function (t, i) { return times.indexOf(t) === i; }).sort();
+      var o = rec(d, id) || {}, old = [o.s, o.in, o.out].join("|");
+      r.in = times[0];
+      if (times.length > 1) r.out = times[times.length - 1]; else delete r.out;
+      // first punch decides Present or Late; leave, MC, half day and off days set by hand are kept
+      if (!r.s || r.s === "P" || r.s === "LT" || r.s === "A") r.s = r.in > data.settings.start ? "LT" : "P";
+      r.m = 1;
+      setRec(d, id, r);
+      people[id] = 1;
+      if ([r.s, r.in, r.out].join("|") !== old) changed++;
+    });
+    var dl = Object.keys(dates).sort();
+    var entry = { at: Date.now(), file: fileName, punches: punches.length, staff: Object.keys(people).length,
+      from: dl[0] || "", to: dl[dl.length - 1] || "", changed: changed };
+    data.imports.unshift(entry);
+    data.imports = data.imports.slice(0, 30);
+    save();
+    if (dl.length) { day = dl[dl.length - 1]; month = monthOf(day); }
+    render();
+    showImportResult(entry, dl, Object.keys(skipped), bad, function () {
+      before.forEach(function (b) { setRec(b[0], b[1], b[2]); });
+      data.imports.shift();
+      save(); render(); closeSheet(); toast("Import undone");
+    });
+  }
+
+  function showImportResult(entry, dl, skipped, bad, undo) {
+    openSheet(function () {
+      var rows = dl.slice().reverse().filter(isWorkday).map(function (d) {
+        var miss = staffFor(d).filter(function (s) { return s.active && !rec(d, s.id); });
+        var late = staffFor(d).filter(function (s) { var r = rec(d, s.id); return r && r.s === "LT"; }).length;
+        return '<button class="item" data-gotoday="' + d + '"><span class="who"><b>' + esc(longDate(d)) + "</b><span>" +
+          (late ? late + " late · " : "") + (miss.length ? miss.length + " no punch: " + esc(miss.slice(0, 3).map(function (s) { return s.name; }).join(", ")) + (miss.length > 3 ? "…" : "") : "everyone punched") +
+          "</span></span>" + (miss.length ? '<span class="pill s-NONE">Check</span>' : '<span class="pill s-P">OK</span>') + "</button>";
+      }).join("");
+      $("sheetBody").innerHTML =
+        "<h3>✅ Import done</h3>" +
+        '<p class="small" style="margin:6px 0 10px">' + entry.punches + " punches · " + entry.staff + " staff · " +
+          esc(showDate(entry.from)) + (entry.to !== entry.from ? " to " + esc(showDate(entry.to)) : "") + "<br>" +
+          '<span class="muted">' + entry.changed + " staff-days updated. Early punch = Present, after " + to12(data.settings.start) + " = Late.</span></p>" +
+        (skipped.length ? '<p class="small" style="color:var(--warn)">Skipped machine no. ' + esc(skipped.join(", ")) + " (no name given). Add the number in the Staff tab, then import again.</p>" : "") +
+        (bad > 0 ? '<p class="small muted">' + bad + " lines in the file could not be read and were ignored.</p>" : "") +
+        (rows ? '<p class="small muted" style="margin:0 0 6px">Staff with no punch need a status (MC, leave or absent). Tap a day to fix it.</p><div class="list">' + rows + "</div>" : "") +
+        '<div class="row" style="margin-top:14px"><button class="danger" id="undoImport">Undo import</button><button class="grow" id="impDone">Done</button></div>';
+      $("sheetBody").querySelectorAll("[data-gotoday]").forEach(function (b) {
+        b.onclick = function () { closeSheet(); day = b.getAttribute("data-gotoday"); month = monthOf(day); filter = "none"; showTab("today"); };
+      });
+      $("undoImport").onclick = function () { if (confirm("Undo this import?")) undo(); };
+      $("impDone").onclick = function () { closeSheet(); showTab("today"); };
+    });
+  }
+
+  function renderImport() {
+    var log = data.imports;
+    $("importLog").innerHTML = log.length ? log.slice(0, 10).map(function (e) {
+      var when = new Date(e.at);
+      return "<div style=\"padding:8px 0;border-bottom:1px solid var(--line)\"><b>" + esc(showDate(e.from)) +
+        (e.to !== e.from ? " – " + esc(showDate(e.to)) : "") + "</b> · " + e.punches + " punches, " + e.staff + " staff<br>" +
+        '<span class="muted">' + esc(e.file) + " · imported " + when.toLocaleDateString("en-MY") + " " + to12(String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0")) + "</span></div>";
+    }).join("") : '<span class="muted">Nothing imported yet.</span>';
+  }
 
   // ================= MONTH TAB =================
   function daysIn(ym) {
@@ -832,23 +951,33 @@
       .sort(function (a, b) { return (b.active - a.active) || byName(a, b); });
     $("staffList").innerHTML = list.length ? list.map(function (s) {
       return '<button class="item" data-staff="' + s.id + '"><span class="avatar">' + esc(initials(s.name)) + "</span>" +
-        '<span class="who"><b>' + esc(s.name) + "</b><span>" + (s.active ? "Working" : "Left the company") + "</span></span>" +
+        '<span class="who"><b>' + esc(s.name) + "</b><span>" + (s.mid ? "Machine no. " + esc(s.mid) + " · " : "No machine no. · ") + (s.active ? "Working" : "Left") + "</span></span>" +
         '<span class="muted">›</span></button>';
     }).join("") : '<div class="empty">' + (data.staff.length ? "No name found." : "No staff yet. Add them above.") + "</div>";
   }
   $("staffSearch").addEventListener("input", renderStaff);
 
   $("addStaff").addEventListener("click", function () {
-    var names = $("newStaff").value.split(/\n|,/).map(function (n) { return n.trim(); }).filter(Boolean);
-    if (!names.length) { toast("Type at least one name."); return; }
-    var added = 0, skipped = [];
-    names.forEach(function (n) {
-      if (data.staff.some(function (s) { return s.name.toLowerCase() === n.toLowerCase(); })) skipped.push(n);
-      else { data.staff.push({ id: uid(), name: n, active: true }); added++; }
+    var lines = $("newStaff").value.split(/\r?\n/).map(function (n) { return n.trim(); }).filter(Boolean);
+    if (!lines.length) { toast("Type at least one name."); return; }
+    var added = 0, linked = 0, skipped = [], clash = [];
+    lines.forEach(function (line) {
+      var m = line.match(/^(\d+)\s*[,;:.\t\-–]?\s*(\D.*)$/), mid = "", name = line;
+      if (m) { mid = normId(m[1]); name = m[2].trim(); }
+      if (mid) {
+        var owner = staffByMid(mid);
+        if (owner && owner.name.toLowerCase() !== name.toLowerCase()) { clash.push(mid + " (" + owner.name + ")"); return; }
+      }
+      var s = data.staff.find(function (x) { return x.name.toLowerCase() === name.toLowerCase(); });
+      if (s) {
+        if (mid && normId(s.mid) !== mid) { s.mid = mid; linked++; } else skipped.push(name);
+      } else { data.staff.push({ id: uid(), name: name, active: true, mid: mid }); added++; }
     });
     $("newStaff").value = "";
     save(); render();
-    toast(added + " staff added" + (skipped.length ? " · already there: " + skipped.join(", ") : ""));
+    toast(added + " added" + (linked ? " · " + linked + " machine no. saved" : "") +
+      (skipped.length ? " · already there: " + skipped.join(", ") : "") +
+      (clash.length ? " · number already used: " + clash.join(", ") : ""));
   });
 
   $("staffList").addEventListener("click", function (e) {
@@ -860,14 +989,17 @@
       $("sheetBody").innerHTML =
         '<h3 style="margin-bottom:12px">' + esc(s.name) + "</h3>" +
         '<label for="rename">Name</label><input id="rename" value="' + esc(s.name) + '">' +
+        '<label for="remid" style="margin-top:10px">Number on the attendance machine</label><input id="remid" inputmode="numeric" value="' + esc(s.mid || "") + '" placeholder="e.g. 7">' +
         '<div class="stack" style="margin-top:12px">' +
-          '<button class="block" id="saveName">Save name</button>' +
+          '<button class="block" id="saveName">Save</button>' +
           '<button class="ghost block" id="toggleActive">' + (s.active ? "Mark as left the company" : "Bring back (working again)") + "</button>" +
           '<button class="danger block" id="delStaff">Delete staff and all records</button>' +
         "</div>";
       $("saveName").onclick = function () {
-        var n = $("rename").value.trim();
-        if (n) { s.name = n; save(); render(); closeSheet(); toast("Saved"); }
+        var n = $("rename").value.trim(), mid = normId($("remid").value);
+        var owner = mid && staffByMid(mid);
+        if (owner && owner !== s) { alert("Machine no. " + mid + " is already used by " + owner.name + "."); return; }
+        if (n) { s.name = n; s.mid = mid; save(); render(); closeSheet(); toast("Saved"); }
       };
       $("toggleActive").onclick = function () {
         s.active = !s.active; save(); render(); closeSheet();
@@ -909,7 +1041,7 @@
   function render() {
     if (tab === "today") renderToday();
     else $("actionBar").hidden = true;
-    if (tab === "clock") renderClock();
+    if (tab === "import") renderImport();
     if (tab === "month") renderMonth();
     if (tab === "staff") renderStaff();
   }

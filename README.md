@@ -33,14 +33,16 @@ The claims are saved in the browser on that device only. Press **Download backup
 
 ## Staff Attendance
 
-Open `attendance.html` on your phone. It is made for phones, with 4 tabs at the bottom.
+Open `attendance.html` on your phone or PC. It reads the `.dat` file from your fingerprint / face attendance machine.
 
-- **👥 Staff** (first time only): paste all your staff names, one per line, and press **Add staff**. Set the time work starts and your working days.
-- **✅ Attendance**: each morning press **Mark other 20 as Present**, then tap the few people who are Late, on MC, on leave or absent.
-  The buttons at the top (Not marked, Late, MC / Leave, Absent) show only those people. Use the search box to find a name fast.
-- **⏰ Clock in**: leave a phone or tablet at the door. Staff tap their own name when they arrive and again when they leave. After the start time, they are marked Late by themselves.
+- **👥 Staff** (first time only): paste your staff, one per line, with the machine number first, for example `7 Ali`. Set the time work starts and your working days.
+- **📥 Import**: copy the `.dat` file from the machine with a USB pen drive (often called `attlog.dat`), then press **Choose .dat file**.
+  - First punch of the day = time in, last punch = time out. After the start time = **Late**.
+  - If a number on the machine has no name yet, the page asks once and remembers.
+  - Importing the same file again does not count anything twice. You can **Undo import**.
+- **✅ Attendance**: after an import, tap **Not marked** to see who has no punch, then tap each one to set MC, Annual leave or Absent.
+  You can also mark people by hand here if the machine is broken.
 - **📅 Month**: everyone's attendance % for the month. Tap a name to see their calendar. Press **Excel** for payroll, or **Print** for a full sheet to sign.
 
-Tip: in your phone browser, choose **Add to Home Screen**, so it opens like an app.
 When someone leaves the company, use **Mark as left** (not Delete), so their old records stay.
-Records are saved on that phone only, so press **Download backup** every week or so.
+Records are saved on that phone or PC only, so press **Download backup** every week or so.
